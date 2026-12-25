@@ -17,14 +17,15 @@
     <input id="searchInput" type="search" autocomplete="off" placeholder="Search, or paste a YouTube / .m3u8 link">
     <button type="submit" aria-label="Search">🔍</button>
   </form>
-  <select id="region" aria-label="Region"><option value="PK">Pakistan</option><option value="IN">India</option></select>
-  <button type="button" id="setBtn" class="icon" aria-label="Settings">⚙</button>
+  <select id="lang" aria-label="Language"><option value="en">English</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="ar">العربية</option></select>
+  <button type="button" id="themeBtn" class="icon" aria-label="Dark or light mode"></button>
 </header>
 
 <div class="layout">
   <nav class="side" id="side">
     <button type="button" data-view="home">🏠<span>Home</span></button>
     <button type="button" data-view="tv">📺<span>Live TV</span></button>
+    <button type="button" data-view="music">🎵<span>Music</span></button>
     <button type="button" data-view="queue">☰<span>Queue</span></button>
     <button type="button" data-view="people">👥<span>People</span></button>
     <button type="button" data-view="history">🕘<span>History</span></button>
@@ -50,6 +51,8 @@
       </div>
     </section>
 
+    <div id="poll" hidden></div>
+
     <div id="feed">
     <div id="chips" class="chips"></div>
     <h3 id="recTitle" hidden>Recommended</h3>
@@ -67,14 +70,6 @@
   </aside>
 </div>
 
-<dialog id="settings">
-  <form method="dialog">
-    <h3>Settings</h3>
-    <label>YouTube Data API v3 key (saved only in this browser)
-      <input id="apiKey" type="password" autocomplete="off" placeholder="AIza…"></label>
-    <menu><button value="cancel">Cancel</button><button value="save">Save</button></menu>
-  </form>
-</dialog>
 <div id="toast" role="status" hidden></div>
 
 <script src="./free4talk.js"></script>
@@ -83,6 +78,7 @@
 <script src="./app.js"></script>
 <script src="./youtube.js"></script>
 <script src="./tv.js"></script>
+<script src="./extra.js"></script>
 <script>start();</script>
 </body>
 </html>

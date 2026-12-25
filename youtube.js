@@ -1,8 +1,8 @@
 // Home feed and recommendations: trending, categories, search, endless scrolling.
 'use strict';
 const API = 'https://www.googleapis.com/youtube/v3/';
-const apiKey = () => store.get('key', '') || window.APP_CONFIG.YOUTUBE_API_KEY;
-const region = () => $('#region').value;
+const apiKey = () => window.APP_CONFIG.YOUTUBE_API_KEY;
+const region = () => window.APP_CONFIG.REGION;
 // [label, {cat: YouTube category} or {q: search}]
 const CHIPS = [['All', {}], ['Music', { cat: '10' }], ['Dramas', { q: 'new drama episode' }], ['News', { cat: '25' }],
   ['Cricket', { q: 'cricket highlights' }], ['Gaming', { cat: '20' }], ['Comedy', { cat: '23' }], ['Movies', { q: 'full movie hindi urdu' }],
@@ -97,13 +97,13 @@ async function loadMore() {
     let res;
     if (apiKey()) res = await fromApi(src, f.token);
     else {
-      notice(S.view === 'home' ? 'For the full home feed, press ⚙ and add your free YouTube API key (see the README).' : '');
       res = await fromPublic(src.q || `trending ${src.label || ''} ${country()}`, f.token);
     }
     if (f !== feed) return;
     const fresh = res.videos.filter(v => !f.seen.has(v.id));
     fresh.forEach(v => f.seen.add(v.id));
     $('#grid').append(...fresh.map(card));
+    if (S.view === 'watch' || !pool.length) pool = fresh.slice(0, 12);
     if (!railRecDone && fresh.length) fillRailRec(fresh);
     f.token = res.next || null;
     if (!f.token) f.sources.shift();
@@ -114,7 +114,7 @@ async function loadMore() {
     if (++f.fails >= 3) {
       f.sources = [];
       notice(apiKey() ? 'YouTube did not return videos: ' + e.message
-        : 'Videos could not be loaded. Press ⚙ and add your YouTube API key, or paste a YouTube link in the search box.');
+        : 'Videos could not be loaded. Try again, or paste a YouTube link in the search box.');
     }
   }
   f.busy = false;
@@ -170,6 +170,22 @@ function showHome(query) {
   const more = chip === 0 ? mixSources() : [{ q: `${label} ${country()}` }, { q: `best ${label} videos` }, { q: `latest ${label}` }];
   startFeed([{ ...f, label: chip ? label : '' }, ...more]);
 }
+// Music tab: songs only (YouTube's Music category).
+const SONGS = [['Latest', 'new songs'], ['Bollywood', 'bollywood songs'], ['Pakistani', 'pakistani songs'], ['Coke Studio', 'coke studio'],
+  ['Punjabi', 'punjabi songs'], ['Qawwali', 'qawwali'], ['Old is Gold', 'old hindi songs'], ['Lofi', 'hindi lofi songs'], ['English', 'english songs']];
+let songChip = 0;
+function showMusic(query) {
+  songChip = query ? -1 : Math.max(songChip, 0);
+  stopFeed(); notice('');
+  $('#chips').textContent = '';
+  SONGS.forEach(([label], i) => {
+    const b = el('button', i === songChip ? 'on' : '', label);
+    b.onclick = () => { songChip = i; show('music'); };
+    $('#chips').append(b);
+  });
+  const q = query ? query + ' song' : SONGS[songChip][1];
+  startFeed([{ q }, { q: q + ' latest' }, { q: q + ' best' }]);
+}
 // YouTube has no "related videos" API any more, so recommendations come from a search on the current title.
 function showRecommended(now) {
   stopFeed(); $('#more').textContent = '';
@@ -178,6 +194,7 @@ function showRecommended(now) {
   let title = now.title;
   if (title === 'YouTube video') title = 'popular ' + country();
   const words = title.replace(/[([{].*?[)\]}]/g, ' ').split(/[|#•:–—-]/)[0].trim().split(/\s+/).slice(0, 6).join(' ') || title;
+  pool = [];
   railRecDone = false; $('#railRec').textContent = '';
   startFeed([{ q: words }, {}, ...mixSources()], now.id);
 }
@@ -187,5 +204,6 @@ function submitSearch(text) {
   if (id) return play({ type: 'yt', id, title: 'YouTube video' });
   if (/^https?:\/\/\S+\.m3u8(\?\S*)?$/i.test(text)) return play({ type: 'tv', title: 'Custom TV link', urls: [text] });
   if (S.view === 'tv') return searchTv(text);
+  if (S.view === 'music') return showMusic(text);
   show('search'); notice(''); showHome(text);
 }

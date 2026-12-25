@@ -116,3 +116,26 @@ body.people #rail section:not(:last-child){display:none}
   body.watch .side{position:fixed}
   body.people main{flex-basis:100%}
 }
+
+/* premium look + light mode */
+:root{--bg:#0b0b12;--panel:#181824;--line:#2a2a3b;--txt:#f4f3f8;--dim:#9d9bb0;--accent:#8b5cf6}
+:root[data-theme=light]{--bg:#f6f5fb;--panel:#fff;--line:#e4e1ef;--txt:#17151f;--dim:#666379;--accent:#6d3ee6;color-scheme:light}
+:root{color-scheme:dark}
+body{background:radial-gradient(900px 400px at 80% -10%,color-mix(in srgb,var(--accent) 18%,transparent),transparent),var(--bg);background-attachment:fixed}
+.top,.chips{background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(14px)}
+.logo b{background:linear-gradient(135deg,var(--accent),#ec4899);color:#fff;border-radius:9px}
+.search input,dialog input,.grid.tv .thumb{background:var(--panel)}
+.search button,.chips button.on,.side button.on{background:linear-gradient(135deg,var(--accent),#ec4899);color:#fff}
+.chips button,.row,.person,.bar button,select{border:1px solid var(--line);border-radius:20px}
+.thumb{border-radius:16px;box-shadow:0 6px 20px #0003;transition:transform .2s}
+.card:hover .thumb{transform:translateY(-4px)}
+.screen{border-radius:18px;box-shadow:0 12px 40px #0006}
+.item:hover .title{color:var(--accent)}
+#poll{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;padding:4px 0 12px}
+#poll h3{grid-column:1/-1;margin:0}
+#poll button{display:flex;gap:10px;justify-content:space-between;align-items:center;text-align:start;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+#poll button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+body.watch #poll{grid-column:1/-1}
+body:not(.watch) #poll{display:none}
+@media(max-width:1099px){body.watch .layout{grid-template-areas:"side player" "side poll" "side rail" "side feed"}body.watch #poll{grid-area:poll;padding:4px 16px 12px}}
+@media(max-width:800px){body.watch .layout{grid-template-areas:"player" "poll" "rail" "feed"}}

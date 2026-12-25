@@ -78,11 +78,13 @@ if (EMBEDDED) {
     if (!data || typeof data !== 'object') return;
     if (isHost()) {
       if (data.type === 'SYNC') send(from, { type: 'STATE', room: { ...S.room, pos: expected() } });
+      else if (data.type === 'VOTE') vote(from, data.i | 0);      // everyone may vote
       else if (canControl(from)) apply(data);
     } else if (data.type === 'STATE' && from === hostId() && data.room && data.room.v >= S.room.v) {
       const r = data.room;
       S.room = { now: cleanItem(r.now), playing: !!r.playing, pos: Number(r.pos) || 0, v: Number(r.v) || 0,
-        queue: (Array.isArray(r.queue) ? r.queue : []).map(cleanItem).filter(Boolean), djs: Array.isArray(r.djs) ? r.djs : [] };
+        queue: (Array.isArray(r.queue) ? r.queue : []).map(cleanItem).filter(Boolean), djs: Array.isArray(r.djs) ? r.djs : [],
+        poll: r.poll && Array.isArray(r.poll.opts) ? { for: String(r.poll.for), opts: r.poll.opts.slice(0, 4).map(cleanItem).filter(Boolean), votes: { ...r.poll.votes } } : null };
       S.at = Date.now();
       render();
     }
@@ -118,6 +120,7 @@ function show(view) {
   document.body.classList.toggle('people', view === 'people');
   if (view === 'home') showHome();
   if (view === 'tv') showTv();
+  if (view === 'music') showMusic();
   if (view === 'history') { const h = store.get('history', []).map(cleanItem).filter(Boolean); listRows(h); if (!h.length) notice('Nothing watched yet.'); }
   if (view === 'people') notice(!EMBEDDED ? 'Solo test mode. Inside a Free4Talk room, viewers appear here.' : isHost() ? 'Press “Make DJ” to let someone change the video.' : '');
   render();
@@ -176,7 +179,7 @@ window.onYouTubeIframeAPIReady = () => {
     events: {
       onReady: () => { ytReady = true; loaded = ''; syncPlayer(); },
       onStateChange: e => {
-        if (e.data === YT.PlayerState.ENDED && isHost() && S.room.queue.length) apply({ type: 'NEXT' });
+        if (e.data === YT.PlayerState.ENDED && isHost()) endSong();
         // the host pausing / seeking with YouTube's own controls applies to everyone
         if (isHost() && S.room.now?.type === 'yt' && (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.PAUSED)) {
           const playing = e.data === YT.PlayerState.PLAYING;
@@ -245,10 +248,6 @@ function start() {
   $('#logo').onclick = () => show('home');
   document.querySelectorAll('.side button').forEach(b => { b.onclick = () => show(b.dataset.view); });
   $('#searchForm').onsubmit = e => { e.preventDefault(); submitSearch($('#searchInput').value.trim()); };
-  $('#region').value = store.get('region', window.APP_CONFIG.REGION);
-  $('#region').onchange = () => { store.set('region', $('#region').value); tv.country = ''; railRecDone = false; fillRailTv(); show(S.view === 'tv' ? 'tv' : 'home'); };
-  $('#setBtn').onclick = () => { $('#apiKey').value = store.get('key', ''); $('#settings').returnValue = ''; $('#settings').showModal(); };
-  $('#settings').onclose = () => { if ($('#settings').returnValue === 'save') { store.set('key', $('#apiKey').value.trim()); show('home'); } };
   fillRailTv();
   show('home');
   f4t?.sendReady();

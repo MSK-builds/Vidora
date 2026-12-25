@@ -37,7 +37,7 @@ function fill() {
   tv.shown = 0; $('#grid').textContent = ''; $('#grid').className = 'grid tv';
   page();
 }
-function showTv() { if (!tv.country) tv.country = region(); chips(); fill(); }
+function showTv() { if (!tv.country) tv.country = 'ALL'; chips(); fill(); }
 function searchTv(q) { tv.q = q; fill(); }
 new IntersectionObserver(e => { if (e[0].isIntersecting && (S.view === 'tv' || (S.view === 'watch' && S.room.now?.type === 'tv')) && tv.shown < tv.list.length) page(); }, { rootMargin: '400px' }).observe($('#more'));
 
