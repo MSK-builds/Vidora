@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Free4Talk loads apps with no-referrer; YouTube needs to know the embedding site (else Error 153). -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Vidora</title>
+<link rel="icon" href="./icon.png">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="top">
+  <button type="button" id="menuBtn" class="icon" aria-label="Menu">☰</button>
+  <button type="button" class="logo" id="logo"><b>▶</b> Vidora</button>
+  <form class="search" id="searchForm">
+    <input id="searchInput" type="search" autocomplete="off" placeholder="Search, or paste a YouTube / .m3u8 link">
+    <button type="submit" aria-label="Search">🔍</button>
+  </form>
+  <select id="region" aria-label="Region"><option value="PK">Pakistan</option><option value="IN">India</option></select>
+  <button type="button" id="setBtn" class="icon" aria-label="Settings">⚙</button>
+</header>
+
+<div class="layout">
+  <nav class="side" id="side">
+    <button type="button" data-view="home">🏠<span>Home</span></button>
+    <button type="button" data-view="tv">📺<span>Live TV</span></button>
+    <button type="button" data-view="queue">☰<span>Queue</span></button>
+    <button type="button" data-view="people">👥<span>People</span></button>
+    <button type="button" data-view="history">🕘<span>History</span></button>
+  </nav>
+
+  <main id="main">
+    <!-- the one player; on other pages it shrinks to a mini player (moving an iframe in the DOM would reload it) -->
+    <section class="player" id="player" hidden>
+      <div class="screen">
+        <div id="ytBox"><div id="yt"></div></div>
+        <video id="tvVideo" playsinline controls hidden></video>
+        <button type="button" id="tapSound" hidden>🔊 Tap for sound</button>
+        <div id="playerMsg" hidden></div>
+      </div>
+      <div class="bar">
+        <div id="nowTitle"></div>
+        <div class="ctrls" id="ctrls">
+          <button type="button" id="playBtn">⏯ Play / Pause</button>
+          <button type="button" id="nextBtn">⏭ Next</button>
+          <button type="button" id="stopBtn">✕ Close</button>
+        </div>
+        <button type="button" id="expandBtn">⤢ Open</button>
+      </div>
+    </section>
+
+    <div id="feed">
+    <div id="chips" class="chips"></div>
+    <h3 id="recTitle" hidden>Recommended</h3>
+    <div id="notice" class="notice" hidden></div>
+    <div id="grid" class="grid"></div>
+    <div id="more" class="more"></div>
+    </div>
+  </main>
+
+  <aside id="rail">
+    <section id="railQueue" hidden><h3>Up next</h3><div class="mini-list" id="queueList"></div></section>
+    <section><h3 id="railRecTitle">Recommended</h3><div class="mini-list" id="railRec"></div></section>
+    <section><h3>Live TV <button type="button" id="allTv">See all</button></h3><div class="mini-list" id="railTv"></div></section>
+    <section><h3>Host &amp; viewers</h3><div class="mini-list" id="railPeople"></div></section>
+  </aside>
+</div>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h3>Settings</h3>
+    <label>YouTube Data API v3 key (saved only in this browser)
+      <input id="apiKey" type="password" autocomplete="off" placeholder="AIza…"></label>
+    <menu><button value="cancel">Cancel</button><button value="save">Save</button></menu>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script src="./free4talk.js"></script>
+<script src="./config.js"></script>
+<script src="./channels.js"></script>
+<script src="./app.js"></script>
+<script src="./youtube.js"></script>
+<script src="./tv.js"></script>
+<script>start();</script>
+</body>
+</html>
