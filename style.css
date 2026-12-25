@@ -117,25 +117,27 @@ body.people #rail section:not(:last-child){display:none}
   body.people main{flex-basis:100%}
 }
 
-/* premium look + light mode */
-:root{--bg:#0b0b12;--panel:#181824;--line:#2a2a3b;--txt:#f4f3f8;--dim:#9d9bb0;--accent:#8b5cf6}
-:root[data-theme=light]{--bg:#f6f5fb;--panel:#fff;--line:#e4e1ef;--txt:#17151f;--dim:#666379;--accent:#6d3ee6;color-scheme:light}
-:root{color-scheme:dark}
-body{background:radial-gradient(900px 400px at 80% -10%,color-mix(in srgb,var(--accent) 18%,transparent),transparent),var(--bg);background-attachment:fixed}
-.top,.chips{background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(14px)}
-.logo b{background:linear-gradient(135deg,var(--accent),#ec4899);color:#fff;border-radius:9px}
-.search input,dialog input,.grid.tv .thumb{background:var(--panel)}
-.search button,.chips button.on,.side button.on{background:linear-gradient(135deg,var(--accent),#ec4899);color:#fff}
-.chips button,.row,.person,.bar button,select{border:1px solid var(--line);border-radius:20px}
-.thumb{border-radius:16px;box-shadow:0 6px 20px #0003;transition:transform .2s}
-.card:hover .thumb{transform:translateY(-4px)}
-.screen{border-radius:18px;box-shadow:0 12px 40px #0006}
-.item:hover .title{color:var(--accent)}
+/* clean video-app look */
+:root{--bg:#0f0f0f;--panel:#222;--line:#303030;--txt:#f1f1f1;--dim:#aaa;--accent:#3ea6ff;--side:220px;color-scheme:dark}
+:root[data-theme=light]{--bg:#fff;--panel:#f2f2f2;--line:#e5e5e5;--txt:#0f0f0f;--dim:#606060;--accent:#065fd4;color-scheme:light}
+.logo{display:flex;align-items:center;gap:6px;font-weight:700}
+.logo b{width:26px;height:26px;padding:0;margin:0;border-radius:50%;background:#e62117;color:#fff;display:grid;place-items:center;font-size:11px}
+.search input,dialog input{background:var(--bg)}
+.search button{display:grid;place-items:center;border:1px solid var(--line);border-inline-start:0}
+.side svg,.search svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.chips button.on{background:var(--txt);color:var(--bg)}
+.chips button{font-weight:500;padding:7px 13px}
+.bar button,#lang{border:0;border-radius:20px;background:var(--panel)}
+.bar button:hover,.chips button:not(.on):hover{background:var(--line)}
+.item:hover .title{color:inherit;text-decoration:none}
+.thumb{transition:border-radius .2s}
+.card:hover .thumb{border-radius:0}
+.title{font-weight:500;line-height:1.35}
+.grid.tv .thumb{background:var(--panel)}
 #poll{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;padding:4px 0 12px}
 #poll h3{grid-column:1/-1;margin:0}
-#poll button{display:flex;gap:10px;justify-content:space-between;align-items:center;text-align:start;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
-#poll button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-body.watch #poll{grid-column:1/-1}
+#poll button{display:flex;gap:10px;justify-content:space-between;align-items:center;text-align:start;padding:10px 14px;background:var(--panel);border-radius:10px;border:2px solid transparent}
+#poll button.on{border-color:var(--accent)}
 body:not(.watch) #poll{display:none}
 @media(max-width:1099px){body.watch .layout{grid-template-areas:"side player" "side poll" "side rail" "side feed"}body.watch #poll{grid-area:poll;padding:4px 16px 12px}}
-@media(max-width:800px){body.watch .layout{grid-template-areas:"player" "poll" "rail" "feed"}}
+@media(max-width:800px){body.watch .layout{grid-template-areas:"player" "poll" "rail" "feed"}.side svg{width:20px;height:20px}}
