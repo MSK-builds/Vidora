@@ -172,7 +172,9 @@ function showHome(query) {
 }
 // Music tab: songs only (YouTube's Music category).
 const SONGS = [['Latest', 'new songs'], ['Bollywood', 'bollywood songs'], ['Pakistani', 'pakistani songs'], ['Coke Studio', 'coke studio'],
-  ['Punjabi', 'punjabi songs'], ['Qawwali', 'qawwali'], ['Old is Gold', 'old hindi songs'], ['Lofi', 'hindi lofi songs'], ['English', 'english songs']];
+  ['Punjabi', 'punjabi songs'], ['Qawwali', 'qawwali'], ['Old is Gold', 'old hindi songs'], ['Lofi', 'hindi lofi songs'], ['English', 'english songs'],
+  ['Vietnamese', 'nhạc việt'], ['Arabic', 'اغاني عربية'], ['Turkish', 'türkçe şarkılar'], ['Spanish', 'canciones en español'], ['Korean', 'kpop songs'],
+  ['Indonesian', 'lagu indonesia'], ['Bangla', 'bangla songs'], ['Tamil', 'tamil songs'], ['Pashto', 'pashto songs'], ['Sindhi', 'sindhi songs']];
 let songChip = 0;
 function showMusic(query) {
   songChip = query ? -1 : Math.max(songChip, 0);

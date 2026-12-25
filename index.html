@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Free4Talk loads apps with no-referrer; YouTube needs to know the embedding site (else Error 153). -->
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Vidora</title>
+<title>Vidora by M.S.K</title>
 <link rel="icon" href="./icon.png">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <header class="top">
   <button type="button" id="menuBtn" class="icon" aria-label="Menu">☰</button>
-  <button type="button" class="logo" id="logo"><b>▶</b> Vidora</button>
+  <button type="button" class="logo" id="logo"><b>▶</b> Vidora <small class="by">by M.S.K</small></button>
   <form class="search" id="searchForm">
     <input id="searchInput" type="search" autocomplete="off" placeholder="Search, or paste a YouTube / .m3u8 link">
     <button type="submit" aria-label="Search"><svg viewBox="0 0 24 24"><path d="M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM16 16l5 5"/></svg></button>
   </form>
-  <select id="lang" aria-label="Language"><option value="en">English</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="ar">العربية</option></select>
+  <select id="lang" aria-label="Language"><option value="en">English</option><option value="ur">اردو</option><option value="hi">हिन्दी</option><option value="bn">বাংলা</option><option value="ar">العربية</option><option value="vi">Tiếng Việt</option><option value="id">Indonesia</option><option value="tr">Türkçe</option><option value="es">Español</option></select>
   <button type="button" id="themeBtn" class="icon" aria-label="Dark or light mode"></button>
 </header>
 
@@ -69,6 +69,8 @@
     <section><h3>Host &amp; viewers</h3><div class="mini-list" id="railPeople"></div></section>
   </aside>
 </div>
+
+<footer class="credit">Vidora · made by M.S.K</footer>
 
 <div id="toast" role="status" hidden></div>
 

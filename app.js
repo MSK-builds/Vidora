@@ -174,7 +174,7 @@ const sig = now => (now ? (now.type === 'yt' ? now.id : now.urls.join()) : '');
 
 window.onYouTubeIframeAPIReady = () => {
   yt = new YT.Player('yt', {
-    host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%',
+    host: 'https://www.youtube.com', width: '100%', height: '100%',
     playerVars: { playsinline: 1, rel: 0 },
     events: {
       onReady: () => { ytReady = true; loaded = ''; syncPlayer(); },
