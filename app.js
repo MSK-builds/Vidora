@@ -99,7 +99,6 @@ function render() {
   const guest = isGuest();
   document.body.classList.toggle('guest', guest);
   $('#waiting').hidden = !(guest && !S.room.now);
-  $('#tvVideo').controls = !guest;
   syncPlayer();
   const now = S.room.now, player = $('#player');
   if (!now && S.view === 'watch') return show('home');
@@ -232,6 +231,9 @@ setInterval(() => {
     if (jumped) broadcast();
   }
   $('#tapSound').hidden = minimized || !yt.isMuted();
+  // guests must unmute inside YouTube's own frame, or the browser pauses the video: show a hint that lets clicks through
+  $('#tapSound').classList.toggle('hint', isGuest());
+  $('#tapSound').textContent = isGuest() ? '🔇 Use the speaker button on the player' : '🔊 Tap for sound';
   if (minimized && !yt.isMuted()) yt.mute();
 }, 1000);
 
@@ -262,6 +264,10 @@ function start() {
   $('#menuBtn').onclick = () => document.body.classList.toggle('mini-side');
   $('#logo').onclick = () => show('home');
   document.querySelectorAll('.side button').forEach(b => { b.onclick = () => show(b.dataset.view); });
-  $('#searchForm').onsubmit = e => { e.preventDefault(); submitSearch($('#searchInput').value.trim()); };
+  // no form submit: a sandboxed frame without allow-forms silently blocks it
+  const search = e => { e.preventDefault(); submitSearch($('#searchInput').value.trim()); };
+  $('#searchBtn').onclick = search;
+  $('#searchInput').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) search(e); };
+  $('#searchForm').onsubmit = search;
   if (EMBEDDED) { render(); f4t.sendReady(); } else { fillRailTv(); show('home'); }
 }

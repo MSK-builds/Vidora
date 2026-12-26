@@ -80,6 +80,7 @@ async function playTv(ch, i = 0) {
   const say = t => { msg.textContent = t; msg.hidden = !t; };
   if (i >= urls.length) return say('This channel is not working right now. Try another one.');
   say('Loading…');
+  $('#tapSound').classList.remove('hint'); $('#tapSound').textContent = '🔊 Tap for sound';
   let failed = false;
   const fail = () => { if (failed || run !== tvRun) return; failed = true; clearTimeout(timer); playTv(ch, i + 1); };
   const timer = setTimeout(fail, 15000);

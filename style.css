@@ -168,5 +168,5 @@ body.guest :is(.top,.side,#rail,#feed,.credit,#toast,.ctrls,#expandBtn){display:
 body.guest .layout{display:block}
 body.guest main{display:block;padding:8px}
 body.guest .screen{max-height:calc(100vh - 70px);max-height:calc(100dvh - 70px)}
-body.guest :is(#ytBox,#tvVideo){pointer-events:none}
+#tapSound.hint{pointer-events:none}
 #waiting{display:grid;place-items:center;min-height:80vh;color:var(--dim);text-align:center}
