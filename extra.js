@@ -1,4 +1,4 @@
-// Theme, language and the "next song" poll.
+// Theme, language and what plays next.
 'use strict';
 // ---- theme -------------------------------------------------------------------
 const setTheme = t => { document.documentElement.dataset.theme = t; store.set('theme', t); $('#themeBtn').textContent = t === 'light' ? '🌙' : '☀️'; };
@@ -70,48 +70,14 @@ new MutationObserver(list => list.forEach(m => (m.type === 'characterData' ? tra
 $('#lang').onchange = () => setLang($('#lang').value);
 setLang(lang);
 
-// ---- poll --------------------------------------------------------------------
-// The host picks 4 songs, everyone may vote, the winner plays when the current one ends.
-let pool = [], pollShown = '';
-const tally = i => Object.values(S.room.poll?.votes || {}).filter(v => v === i).length;
-function makePoll() {
-  const r = S.room;
-  if (!isHost() || r.now?.type !== 'yt' || (r.poll?.for === r.now.id && r.poll.opts.length >= 4)) return;
-  if (r.poll?.for === r.now.id && Object.keys(r.poll.votes).length) return;
-  const seen = new Set([r.now.id, ...store.get('history', []).slice(0, 10).map(h => h.id)]);
-  const opts = [...r.queue.filter(q => q.type === 'yt'), ...pool.filter(v => !seen.has(v.id))]
-    .filter((v, i, a) => a.findIndex(x => x.id === v.id) === i).slice(0, 4).map(v => ({ type: 'yt', id: v.id, title: v.title }));
-  if (!opts.length || (r.poll?.for === r.now.id && opts.length === r.poll.opts.length)) return;
-  r.poll = { for: r.now.id, opts, votes: {} }; r.v++; broadcast();
-}
-function vote(from, i) {      // host only
-  const p = S.room.poll;
-  if (!p || !p.opts[i]) return;
-  p.votes[from] = i; S.room.v++; broadcast(); drawPoll();
-}
-function endSong() {          // host only: most votes, else the queue, else the first suggestion
-  const r = S.room, p = r.poll?.for === r.now?.id ? r.poll : null;
-  let item = null;
-  if (p && Object.keys(p.votes).length) item = p.opts.reduce((best, o, i) => (tally(i) > tally(p.opts.indexOf(best)) ? o : best), p.opts[0]);
-  item = item || r.queue[0] || p?.opts[0];
-  if (!item) return;
-  const q = r.queue.findIndex(x => x.id === item.id);
-  if (q >= 0) r.queue.splice(q, 1);
+// ---- next video --------------------------------------------------------------
+// When a video ends: the queue first, else a suggestion.
+let pool = [];
+function endSong() {          // owner only
+  const r = S.room, seen = new Set([r.now?.id, ...store.get('history', []).slice(0, 10).map(h => h.id)]);
+  const next = r.queue[0] || pool.find(v => !seen.has(v.id));
+  if (!next) return;
+  const item = { type: 'yt', id: next.id, title: next.title };
+  if (r.queue[0]) r.queue.shift();
   apply({ type: 'PLAY', item }); remember(item);
 }
-function drawPoll() {
-  const p = S.room.now && S.room.poll?.for === S.room.now.id ? S.room.poll : null;
-  const next = JSON.stringify([p, S.me.id]);
-  if (next === pollShown) return;
-  pollShown = next;
-  const box = $('#poll'); box.hidden = !p; box.textContent = '';
-  if (!p) return;
-  box.append(el('h3', '', 'Vote for the next song'));
-  p.opts.forEach((o, i) => {
-    const b = el('button', p.votes[S.me.id] === i ? 'on' : '');
-    b.append(el('span', 'title', o.title), el('b', '', String(tally(i))));
-    b.onclick = () => (isHost() ? vote(S.me.id, i) : send(hostId(), { type: 'VOTE', i }));
-    box.append(b);
-  });
-}
-setInterval(() => { makePoll(); drawPoll(); }, 1000);

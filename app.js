@@ -1,5 +1,5 @@
 // Vidora: shared room state and the player.
-// The HOST (OWNER) browser holds the real state. DJs send it actions, it sends STATE to everyone.
+// The OWNER browser holds the real state and sends it to everyone. Guests only watch.
 'use strict';
 const $ = s => document.querySelector(s);
 const EMBEDDED = window.parent !== window;        // inside Free4Talk? otherwise solo test mode (you are the host)
@@ -8,7 +8,7 @@ const f4t = EMBEDDED ? window.Free4Talk() : null;
 const S = {
   me: EMBEDDED ? { id: '', role: '' } : { id: 'me', role: 'OWNER' },
   people: [], view: 'home',
-  room: { now: null, playing: false, pos: 0, queue: [], djs: [], v: 0 },   // now: {type:'yt',id,title} | {type:'tv',title,urls}
+  room: { now: null, playing: false, pos: 0, queue: [], rate: 1 },   // now: {type:'yt',id,title} | {type:'tv',title,urls}
   at: Date.now(),
 };
 const store = {
@@ -17,8 +17,9 @@ const store = {
 };
 const isHost = () => S.me.role === 'OWNER';
 const hostId = () => (S.people.find(p => p.role === 'OWNER') || (isHost() ? S.me : {})).id;
-const canControl = (id = S.me.id) => id === hostId() || S.room.djs.includes(id);
-const expected = () => S.room.pos + (S.room.playing ? (Date.now() - S.at) / 1000 : 0);
+const isGuest = () => EMBEDDED && !isHost();
+const canControl = () => !isGuest();
+const expected = () => S.room.pos + (S.room.playing ? (Date.now() - S.at) / 1000 * S.room.rate : 0);
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 let toastTimer;
@@ -50,55 +51,60 @@ function apply(a) {   // host only
   else if (a.type === 'STOP') setNow(null);
   else if (a.type === 'TOGGLE') { r.pos = expected(); S.at = Date.now(); r.playing = !r.playing; }
   else return;
-  r.v++;
   broadcast(); render();
 }
 function act(a) {
-  if (!canControl()) return toast('Only the host or a DJ can change the video.');
-  if (isHost()) apply(a); else send(hostId(), a);
+  if (!canControl()) return;
+  apply(a);
   if (a.type === 'ADD') toast('Added to the queue.');
 }
-function play(item) { if (!canControl()) return act({ type: 'PLAY', item }); act({ type: 'PLAY', item }); show('watch'); remember(item); }
+function play(item) { if (!canControl()) return; act({ type: 'PLAY', item }); show('watch'); remember(item); }
 function remember(item) { store.set('history', [item, ...store.get('history', []).filter(h => (h.id || h.title) !== (item.id || item.title))].slice(0, 60)); }
 
 if (EMBEDDED) {
-  addEventListener('free4talk:me', e => { S.me = e.detail.data || S.me; render(); });
+  let ownerReady = false, synced = false;
+  const askSync = () => { if (isGuest() && hostId()) send(hostId(), { type: 'SYNC' }); };
+  const openOwnerApp = () => { if (isHost() && !ownerReady) { ownerReady = true; fillRailTv(); show('home'); } };
+  addEventListener('free4talk:me', e => { S.me = e.detail.data || S.me; openOwnerApp(); askSync(); render(); });
   addEventListener('free4talk:participant-list', e => {
     const before = hostId(), known = new Set(others());
     S.people = e.detail.data || [];
     if (isHost()) { const joined = others().filter(id => !known.has(id)); if (joined.length) send(joined, { type: 'STATE', room: { ...S.room, pos: expected() } }); }
-    else if (hostId() !== before) { S.room.v = -1; send(hostId(), { type: 'SYNC' }); }
+    else if (hostId() !== before) { synced = false; askSync(); }
     render();
   });
-  addEventListener('free4talk:ready', () => { if (isHost()) broadcast(); else send(hostId(), { type: 'SYNC' }); render(); });
+  addEventListener('free4talk:ready', () => { if (isHost()) broadcast(); else askSync(); render(); });
   // Free4Talk rule: a minimized app must be silent
   addEventListener('free4talk:display-mode', e => { minimized = e.detail.data === 'MINIMIZED'; applyMute(); });
   addEventListener('free4talk:message', e => {
     const { from, data } = e.detail;
     if (!data || typeof data !== 'object') return;
     if (isHost()) {
-      if (data.type === 'SYNC') send(from, { type: 'STATE', room: { ...S.room, pos: expected() } });
-      else if (data.type === 'VOTE') vote(from, data.i | 0);      // everyone may vote
-      else if (canControl(from)) apply(data);
-    } else if (data.type === 'STATE' && from === hostId() && data.room && data.room.v >= S.room.v) {
+      if (data.type === 'SYNC') send(from, { type: 'STATE', room: { ...S.room, pos: expected() } });   // the only thing a guest may ask
+    } else if (data.type === 'STATE' && from === hostId() && data.room) {
       const r = data.room;
-      S.room = { now: cleanItem(r.now), playing: !!r.playing, pos: Number(r.pos) || 0, v: Number(r.v) || 0,
-        queue: (Array.isArray(r.queue) ? r.queue : []).map(cleanItem).filter(Boolean), djs: Array.isArray(r.djs) ? r.djs : [],
-        poll: r.poll && Array.isArray(r.poll.opts) ? { for: String(r.poll.for), opts: r.poll.opts.slice(0, 4).map(cleanItem).filter(Boolean), votes: { ...r.poll.votes } } : null };
+      synced = true;
+      S.room = { now: cleanItem(r.now), playing: !!r.playing, pos: Number(r.pos) || 0, rate: Number(r.rate) || 1, queue: [] };
       S.at = Date.now();
       render();
     }
   });
+  // guests: correct drift every second, and keep asking until the owner answers
+  setInterval(() => { if (!isGuest()) return; if (!synced) askSync(); if (S.room.now) syncPlayer(); }, 1000);
 }
-setInterval(() => { if (isHost() && S.room.now) broadcast(); }, 8000);
+setInterval(() => { if (isHost() && S.room.now) broadcast(); }, 3000);
 
 // ---- views -------------------------------------------------------------------
 function render() {
+  const guest = isGuest();
+  document.body.classList.toggle('guest', guest);
+  $('#waiting').hidden = !(guest && !S.room.now);
+  $('#tvVideo').controls = !guest;
   syncPlayer();
   const now = S.room.now, player = $('#player');
   if (!now && S.view === 'watch') return show('home');
   player.hidden = !now;
-  player.classList.toggle('mini', !!now && S.view !== 'watch');
+  player.classList.toggle('mini', !!now && !guest && S.view !== 'watch');
   if (now) $('#nowTitle').textContent = (now.type === 'tv' ? '🔴 ' : '') + now.title;
   $('#ctrls').hidden = !canControl();
   $('#nextBtn').hidden = !S.room.queue.length;
@@ -122,7 +128,7 @@ function show(view) {
   if (view === 'tv') showTv();
   if (view === 'music') showMusic();
   if (view === 'history') { const h = store.get('history', []).map(cleanItem).filter(Boolean); listRows(h); if (!h.length) notice('Nothing watched yet.'); }
-  if (view === 'people') notice(!EMBEDDED ? 'Solo test mode. Inside a Free4Talk room, viewers appear here.' : isHost() ? 'Press “Make DJ” to let someone change the video.' : '');
+  if (view === 'people') notice(!EMBEDDED ? 'Solo test mode. Inside a Free4Talk room, viewers appear here.' : 'Everyone here is watching with you.');
   render();
   window.scrollTo(0, 0);
 }
@@ -149,7 +155,7 @@ function renderQueuePage() {
 }
 let peopleSig = '';
 function renderPeople() {
-  const next = JSON.stringify([S.people, S.room.djs, S.me]);
+  const next = JSON.stringify([S.people, S.me]);
   if (next === peopleSig) return;          // rebuilding the name frames every time would make them flicker
   peopleSig = next;
   const box = $('#railPeople'); box.textContent = '';
@@ -157,13 +163,7 @@ function renderPeople() {
   for (const p of S.people) {
     const d = el('div', 'person'), nm = f4t.createClientIframe('name', p.id, { color: '#f1f1f1', fontSize: '14px', height: '22px' });
     nm.className = 'nm'; d.append(nm);
-    const dj = S.room.djs.includes(p.id);
     if (p.role === 'OWNER') d.append(el('span', 'sub', 'Host'));
-    else if (isHost()) {
-      const b = el('button', 'sub', dj ? 'DJ ✓ Remove' : 'Make DJ');
-      b.onclick = () => { S.room.djs = dj ? S.room.djs.filter(x => x !== p.id) : [...S.room.djs, p.id]; S.room.v++; broadcast(); render(); };
-      d.append(b);
-    } else if (dj) d.append(el('span', 'sub', 'DJ'));
     box.append(d);
   }
 }
@@ -181,13 +181,14 @@ window.onYouTubeIframeAPIReady = () => {
       onStateChange: e => {
         if (e.data === YT.PlayerState.ENDED && isHost()) endSong();
         // the host pausing / seeking with YouTube's own controls applies to everyone
-        if (isHost() && S.room.now?.type === 'yt' && (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.PAUSED)) {
+        if (isHost() && S.room.now?.type === 'yt' && yt.getVideoData().video_id === S.room.now.id && (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.PAUSED)) {
           const playing = e.data === YT.PlayerState.PLAYING;
           if (playing !== S.room.playing || Math.abs(yt.getCurrentTime() - expected()) > 2) {
-            S.room.playing = playing; S.room.pos = yt.getCurrentTime(); S.at = Date.now(); S.room.v++; broadcast();
+            S.room.playing = playing; S.room.pos = yt.getCurrentTime(); S.at = Date.now(); broadcast();
           }
         }
       },
+      onPlaybackRateChange: e => { if (isHost()) { S.room.pos = yt.getCurrentTime(); S.at = Date.now(); S.room.rate = e.data; broadcast(); } },
       onError: () => toast('This video cannot be played inside the app. Pick another one.'),
     },
   });
@@ -214,7 +215,8 @@ function syncPlayer() {
     return;
   }
   const st = yt.getPlayerState();
-  if (Math.abs(yt.getCurrentTime() - expected()) > (isHost() ? 1e9 : 3) && st === 1) yt.seekTo(expected(), true);
+  if (!isHost() && (st === 1 || st === 2) && Math.abs(yt.getCurrentTime() - expected()) > 1.5) yt.seekTo(expected(), true);
+  if (!isHost() && yt.getPlaybackRate() !== S.room.rate) yt.setPlaybackRate(S.room.rate);
   if (S.room.playing && st !== 1 && st !== 3 && st !== 0) yt.playVideo();
   if (!S.room.playing && st === 1) yt.pauseVideo();
 }
@@ -224,7 +226,11 @@ setInterval(() => {
   if (!now || now.type !== 'yt' || !ytReady || loaded !== now.id) return;
   const st = yt.getPlayerState();
   if (S.room.playing && (st === -1 || st === 5) && Date.now() - stalled > 2500) { yt.mute(); yt.playVideo(); }
-  if (isHost() && st === 1) { S.room.pos = yt.getCurrentTime(); S.at = Date.now(); }
+  if (isHost() && (st === 1 || st === 2)) {
+    const t = yt.getCurrentTime(), jumped = Math.abs(t - expected()) > 1.5;   // the owner seeked
+    S.room.pos = t; S.at = Date.now();
+    if (jumped) broadcast();
+  }
   $('#tapSound').hidden = minimized || !yt.isMuted();
   if (minimized && !yt.isMuted()) yt.mute();
 }, 1000);
@@ -238,7 +244,16 @@ function applyMute() {
 
 // ---- start -------------------------------------------------------------------
 function start() {
-  $('#tapSound').onclick = () => { yt?.unMute(); $('#tvVideo').muted = false; $('#tapSound').hidden = true; };
+  $('#tapSound').onclick = () => {
+    yt?.unMute?.(); const v = $('#tvVideo'); v.muted = false; $('#tapSound').hidden = true;
+    if (S.room.playing) { if (S.room.now?.type === 'tv') v.play().catch(() => {}); else yt?.playVideo?.(); }
+  };
+  // the owner's own TV controls apply to everyone
+  for (const name of ['play', 'pause']) $('#tvVideo').addEventListener(name, () => {
+    const v = $('#tvVideo'), playing = !v.paused;
+    if (!isHost() || S.room.now?.type !== 'tv' || v.readyState < 3 || playing === S.room.playing) return;
+    S.room.playing = playing; broadcast();
+  });
   $('#playBtn').onclick = () => act({ type: 'TOGGLE' });
   $('#nextBtn').onclick = () => act({ type: 'NEXT' });
   $('#stopBtn').onclick = () => act({ type: 'STOP' });
@@ -248,7 +263,5 @@ function start() {
   $('#logo').onclick = () => show('home');
   document.querySelectorAll('.side button').forEach(b => { b.onclick = () => show(b.dataset.view); });
   $('#searchForm').onsubmit = e => { e.preventDefault(); submitSearch($('#searchInput').value.trim()); };
-  fillRailTv();
-  show('home');
-  f4t?.sendReady();
+  if (EMBEDDED) { render(); f4t.sendReady(); } else { fillRailTv(); show('home'); }
 }
