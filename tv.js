@@ -7,7 +7,7 @@ let hls = null, tvRun = 0;
 
 function chips() {
   const box = $('#chips'); box.textContent = '';
-  const add = (label, on, fn) => { const b = el('button', on ? 'on' : '', label); b.onclick = () => { fn(); tv.q = ''; chips(); fill(); }; box.append(b); };
+  const add = (label, on, fn) => { const b = el('button', on ? 'on' : '', label); b.onclick = () => { fn(); tv.q = ''; chips(); fill(); updateHostUI('tv', ''); }; box.append(b); };
   add('🇵🇰 Pakistan', tv.country === 'PK', () => { tv.country = 'PK'; tv.group = 'all'; });
   add('🇮🇳 India', tv.country === 'IN', () => { tv.country = 'IN'; tv.group = 'all'; });
   add('Both', tv.country === 'ALL', () => { tv.country = 'ALL'; });
@@ -85,7 +85,10 @@ async function playTv(ch, i = 0) {
   const fail = () => { if (failed || run !== tvRun) return; failed = true; clearTimeout(timer); playTv(ch, i + 1); };
   const timer = setTimeout(fail, 15000);
   v.onplaying = () => { clearTimeout(timer); if (run === tvRun) say(''); };
-  const start = () => v.play().catch(() => { v.muted = true; $('#tapSound').hidden = false; v.play().catch(() => {}); });
+  const start = () => {
+      if (isGuest()) { v.muted = false; v.play().catch(() => {}); }
+      else v.play().catch(() => { v.muted = true; $('#tapSound').hidden = false; v.play().catch(() => {}); });
+    };
   try {
     if (!window.Hls) await script('https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js');
     if (run !== tvRun) return clearTimeout(timer);

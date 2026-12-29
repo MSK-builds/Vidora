@@ -9,7 +9,7 @@ const S = {
   me: EMBEDDED ? { id: '', role: '' } : { id: 'me', role: 'OWNER' },
   people: [], view: 'home',
   room: { now: null, playing: false, pos: 0, queue: [], rate: 1 },   // now: {type:'yt',id,title} | {type:'tv',title,urls}
-  at: Date.now(),
+  ui: { view: 'home', query: '' }, at: Date.now(),
 };
 const store = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem('desitube.' + k)); return v ?? d; } catch (e) { return d; } },
@@ -28,7 +28,34 @@ function toast(text) { const t = $('#toast'); t.textContent = text; t.hidden = f
 // ---- sync --------------------------------------------------------------------
 function send(to, data) { if (f4t && to && (!Array.isArray(to) || to.length)) f4t.sendMessage(to, data); }
 const others = () => S.people.map(p => p.id).filter(id => id !== S.me.id);
-function broadcast() { S.room.pos = expected(); S.at = Date.now(); send(others(), { type: 'STATE', room: S.room }); }
+function broadcast() { S.room.pos = expected(); S.at = Date.now(); send(others(), { type: 'STATE', room: S.room, ui: S.ui }); }
+function updateHostUI(view = S.view, query = '') {
+  if (!isHost()) return;
+  S.ui = { view, query: String(query || '').slice(0, 200), category: view === 'music' ? (typeof songChip === 'number' ? songChip : 0) : (typeof chip === 'number' ? chip : 0), tvCountry: typeof tv !== 'undefined' ? tv.country : '', tvGroup: typeof tv !== 'undefined' ? tv.group : 'all' };
+  broadcast();
+}
+let remoteUiSig = '';
+function applyRemoteUI(ui) {
+  if (!isGuest() || !ui || typeof ui !== 'object') return;
+  const view = ['home', 'search', 'music', 'tv', 'watch', 'history', 'people', 'queue'].includes(ui.view) ? ui.view : 'home';
+  const query = typeof ui.query === 'string' ? ui.query.slice(0, 200) : '';
+  const category = Number.isInteger(ui.category) ? ui.category : 0;
+  const tvCountry = ['PK', 'IN', 'ALL'].includes(ui.tvCountry) ? ui.tvCountry : 'ALL';
+  const tvGroup = typeof ui.tvGroup === 'string' ? ui.tvGroup : 'all';
+  const key = JSON.stringify([view, query, category, tvCountry, tvGroup]);
+  if (key === remoteUiSig) return;
+  remoteUiSig = key;
+  if (view === 'music' && typeof songChip !== 'undefined') songChip = category;
+  else if (typeof chip !== 'undefined') chip = category;
+  if (typeof tv !== 'undefined') { tv.country = tvCountry; tv.group = tvGroup; tv.q = query; }
+  if ($('#searchInput')) $('#searchInput').value = query;
+  show(view);
+  if (query) {
+    if (view === 'music') showMusic(query);
+    else if (view === 'tv') searchTv(query);
+    else showHome(query);
+  }
+}
 
 // Accept well-formed items only (messages come from another browser).
 function cleanItem(x) {
@@ -69,7 +96,7 @@ if (EMBEDDED) {
   addEventListener('free4talk:participant-list', e => {
     const before = hostId(), known = new Set(others());
     S.people = e.detail.data || [];
-    if (isHost()) { const joined = others().filter(id => !known.has(id)); if (joined.length) send(joined, { type: 'STATE', room: { ...S.room, pos: expected() } }); }
+    if (isHost()) { const joined = others().filter(id => !known.has(id)); if (joined.length) send(joined, { type: 'STATE', room: { ...S.room, pos: expected() }, ui: S.ui }); }
     else if (hostId() !== before) { synced = false; askSync(); }
     render();
   });
@@ -80,12 +107,13 @@ if (EMBEDDED) {
     const { from, data } = e.detail;
     if (!data || typeof data !== 'object') return;
     if (isHost()) {
-      if (data.type === 'SYNC') send(from, { type: 'STATE', room: { ...S.room, pos: expected() } });   // the only thing a guest may ask
+      if (data.type === 'SYNC') send(from, { type: 'STATE', room: { ...S.room, pos: expected() }, ui: S.ui });   // the only thing a guest may ask
     } else if (data.type === 'STATE' && from === hostId() && data.room) {
       const r = data.room;
       synced = true;
       S.room = { now: cleanItem(r.now), playing: !!r.playing, pos: Number(r.pos) || 0, rate: Number(r.rate) || 1, queue: [] };
       S.at = Date.now();
+      applyRemoteUI(data.ui);
       render();
     }
   });
@@ -129,6 +157,7 @@ function show(view) {
   if (view === 'history') { const h = store.get('history', []).map(cleanItem).filter(Boolean); listRows(h); if (!h.length) notice('Nothing watched yet.'); }
   if (view === 'people') notice(!EMBEDDED ? 'Solo test mode. Inside a Free4Talk room, viewers appear here.' : 'Everyone here is watching with you.');
   render();
+  if (isHost()) updateHostUI(view, '');
   window.scrollTo(0, 0);
 }
 function notice(text) { $('#notice').textContent = text; $('#notice').hidden = !text; }
@@ -203,6 +232,7 @@ function syncPlayer() {
     if (ytReady && loaded && !loaded.includes('://')) yt.stopVideo();
     if (loaded !== sig(now)) { loaded = sig(now); playTv(now); }
     const v = $('#tvVideo');
+    if (isGuest()) v.muted = false;
     if (!S.room.playing) v.pause(); else if (v.paused && v.readyState > 2) v.play().catch(() => {});
     return;
   }
@@ -216,24 +246,24 @@ function syncPlayer() {
   const st = yt.getPlayerState();
   if (!isHost() && (st === 1 || st === 2) && Math.abs(yt.getCurrentTime() - expected()) > 1.5) yt.seekTo(expected(), true);
   if (!isHost() && yt.getPlaybackRate() !== S.room.rate) yt.setPlaybackRate(S.room.rate);
+  if (isGuest()) yt.unMute();
   if (S.room.playing && st !== 1 && st !== 3 && st !== 0) yt.playVideo();
   if (!S.room.playing && st === 1) yt.pauseVideo();
 }
-// keep the host clock on its own player; if the browser blocks autoplay with sound, play muted
+// Keep the host clock authoritative; attempt unmuted autoplay on guests and use muted fallback only for the host.
 setInterval(() => {
   const now = S.room.now;
   if (!now || now.type !== 'yt' || !ytReady || loaded !== now.id) return;
   const st = yt.getPlayerState();
-  if (S.room.playing && (st === -1 || st === 5) && Date.now() - stalled > 2500) { yt.mute(); yt.playVideo(); }
+  if (S.room.playing && (st === -1 || st === 5) && Date.now() - stalled > 2500) { if (isHost()) yt.mute(); else yt.unMute(); yt.playVideo(); }
   if (isHost() && (st === 1 || st === 2)) {
     const t = yt.getCurrentTime(), jumped = Math.abs(t - expected()) > 1.5;   // the owner seeked
     S.room.pos = t; S.at = Date.now();
     if (jumped) broadcast();
   }
-  $('#tapSound').hidden = minimized || !yt.isMuted();
-  // guests must unmute inside YouTube's own frame, or the browser pauses the video: show a hint that lets clicks through
-  $('#tapSound').classList.toggle('hint', isGuest());
-  $('#tapSound').textContent = isGuest() ? '🔇 Use the speaker button on the player' : '🔊 Tap for sound';
+  $('#tapSound').hidden = isGuest() || minimized || !yt.isMuted();
+  $('#tapSound').classList.remove('hint');
+  $('#tapSound').textContent = '🔊 Tap for sound';
   if (minimized && !yt.isMuted()) yt.mute();
 }, 1000);
 
@@ -246,6 +276,12 @@ function applyMute() {
 
 // ---- start -------------------------------------------------------------------
 function start() {
+  document.addEventListener('click', e => {
+    if (isGuest()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (isGuest()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   $('#tapSound').onclick = () => {
     yt?.unMute?.(); const v = $('#tvVideo'); v.muted = false; $('#tapSound').hidden = true;
     if (S.room.playing) { if (S.room.now?.type === 'tv') v.play().catch(() => {}); else yt?.playVideo?.(); }

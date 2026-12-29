@@ -163,10 +163,15 @@ body:not(.watch) #poll{display:none}
 .credit{text-align:center;color:var(--dim);font-size:12px;padding:8px 0 24px}
 @media(max-width:800px){.credit{padding-bottom:80px}}
 
-/* guests: player only, no controls */
-body.guest :is(.top,.side,#rail,#feed,.credit,#toast,.ctrls,#expandBtn){display:none!important}
-body.guest .layout{display:block}
-body.guest main{display:block;padding:8px}
+/* Guests see the host's current app page, but the entire guest surface is read-only. */
+body.guest .layout{display:flex}
+body.guest .top,body.guest .side,body.guest #rail,body.guest #feed{display:block}
+body.guest .top{position:sticky}
+body.guest .side,body.guest #rail,body.guest #toast,body.guest .credit,
+body.guest .ctrls,body.guest #expandBtn{display:none!important}
+body.guest main{display:block;padding:8px;min-width:0}
 body.guest .screen{max-height:calc(100vh - 70px);max-height:calc(100dvh - 70px)}
-#tapSound.hint{pointer-events:none}
-#waiting{display:grid;place-items:center;min-height:80vh;color:var(--dim);text-align:center}
+body.guest :is(button,input,select,a,.card,.item,.row,#ytBox,#tvVideo){pointer-events:none!important}
+body.guest{user-select:none}
+body.guest #waiting{display:grid;place-items:center;min-height:80vh;color:var(--dim);text-align:center}
+body.guest #tapSound{display:none!important}

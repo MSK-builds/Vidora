@@ -205,7 +205,7 @@ function submitSearch(text) {
   const id = (/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/.exec(text) || [])[1];
   if (id) return play({ type: 'yt', id, title: 'YouTube video' });
   if (/^https?:\/\/\S+\.m3u8(\?\S*)?$/i.test(text)) return play({ type: 'tv', title: 'Custom TV link', urls: [text] });
-  if (S.view === 'tv') return searchTv(text);
-  if (S.view === 'music') return showMusic(text);
-  show('search'); notice(''); showHome(text);
+  if (S.view === 'tv') { searchTv(text); updateHostUI('tv', text); return; }
+  if (S.view === 'music') { showMusic(text); updateHostUI('music', text); return; }
+  show('search'); notice(''); showHome(text); updateHostUI('search', text);
 }
